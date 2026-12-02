@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة النواقص السريع | F9</title>
+    <!-- تحميل Tailwind CSS للتصميم العصري المتجاوب -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- تحميل خط Cairo العربي الاحترافي -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <!-- تحميل أيقونات Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdfa',
+                            100: '#ccfbf1',
+                            500: '#14b8a6',
+                            600: '#0d9488',
+                            700: '#0f766e',
+                            900: '#134e4a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* تخصيص شريط التمرير */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* تأثيرات ظهور النافذة المنبثقة */
+        .modal-enter {
+            animation: modalFadeIn 0.2s ease-out forwards;
+        }
+        @keyframes modalFadeIn {
+            from {
+                opacity: 0;
+                transform: scale(0.95) translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- الشريط العلوي (Navbar) -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-md shadow-brand-500/20">
+                    <i data-lucide="clipboard-list" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">سجل النواقص والطلبيات</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">نسخ الصنف (Ctrl+C) ثم اضغط <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-700 font-bold">F9</kbd> للإضافة الفورية</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- مؤشر حالة الاتصال بقاعدة البيانات -->
+                <div id="connection-status" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                    <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span>جاري الاتصال...</span>
+                </div>
+
+                <!-- زر الإضافة السريعة / F9 -->
+                <button onclick="openShortageModal()" class="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white px-4 py-2 rounded-xl font-bold text-sm shadow-md shadow-brand-600/20 transition-all cursor-pointer">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    <span>إضافة صنف</span>
+                    <kbd class="hidden md:inline-block px-1.5 py-0.5 text-xs bg-brand-700/80 border border-brand-500 rounded text-brand-50">F9</kbd>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- شريط الإرشاد السريع -->
+        <div class="bg-gradient-to-l from-brand-50 to-white border border-brand-200 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            <div class="flex items-center gap-3">
+                <div class="p-2.5 bg-brand-100 text-brand-700 rounded-xl shrink-0">
+                    <i data-lucide="zap" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-800 text-sm sm:text-base">طريقة العمل السريعة:</h2>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">
+                        1. انسخ اسم الصنف من برنامجك (<span class="font-bold text-slate-800">Ctrl + C</span>) &larr; 
+                        2. افتح هذه الصفحة واضغط زر (<span class="font-bold text-brand-700">F9</span>) ليتم لصق الصنف تلقائياً!
+                    </p>
+                </div>
+            </div>
+            <button onclick="openShortageModal()" class="w-full sm:w-auto text-center px-4 py-2 bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 rounded-xl text-xs font-bold transition-colors shrink-0">
+                تجربة اللصق الآن (F9)
+            </button>
+        </div>
+
+        <!-- بطاقات الإحصائيات -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500">إجمالي النواقص</p>
+                    <p id="stat-total" class="text-2xl font-extrabold text-slate-800 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-slate-100 text-slate-600 rounded-xl">
+                    <i data-lucide="layers" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-amber-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-amber-700">تحت الطلب</p>
+                    <p id="stat-pending" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-amber-50 text-amber-600 rounded-xl">
+                    <i data-lucide="clock" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-blue-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-blue-700">تم الطلب</p>
+                    <p id="stat-ordered" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-blue-50 text-blue-600 rounded-xl">
+                    <i data-lucide="truck" class="w-6 h-6"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200/80 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold text-emerald-700">تم الإنهاء</p>
+                    <p id="stat-completed" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- أدوات البحث والتصفية -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+            <!-- مربع البحث -->
+            <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="search-input" oninput="renderTable()" placeholder="ابحث باسم الصنف، رقم هاتف العميل، أو الملاحظات..." 
+                    class="w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+            </div>
+
+            <!-- أزرار الفلترة حسب الحالة -->
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                <button onclick="setFilter('all')" id="filter-all" class="filter-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition-all whitespace-nowrap">
+                    الكل
+                </button>
+                <button onclick="setFilter('تحت الطلب')" id="filter-تحت الطلب" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition-all whitespace-nowrap">
+                    تحت الطلب
+                </button>
+                <button onclick="setFilter('تم الطلب')" id="filter-تم الطلب" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-blue-50 hover:text-blue-700 transition-all whitespace-nowrap">
+                    تم الطلب
+                </button>
+                <button onclick="setFilter('تم الانهاء')" id="filter-تم الانهاء" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition-all whitespace-nowrap">
+                    تم الإنهاء
+                </button>
+            </div>
+        </div>
+
+        <!-- جدول عرض النواقص -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs font-bold uppercase">
+                            <th class="py-3.5 px-4">اسم الصنف</th>
+                            <th class="py-3.5 px-4 text-center">الكمية</th>
+                            <th class="py-3.5 px-4">هاتف العميل</th>
+                            <th class="py-3.5 px-4">ملاحظات</th>
+                            <th class="py-3.5 px-4">التاريخ والوقت</th>
+                            <th class="py-3.5 px-4">حالة الطلب</th>
+                            <th class="py-3.5 px-4 text-center">إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="shortages-tbody" class="divide-y divide-slate-100 text-sm">
+                        <!-- يتم تعبئة الصفوف ديناميكياً عبر الجافاسكريبت -->
+                        <tr>
+                            <td colspan="7" class="py-12 text-center text-slate-400">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <i data-lucide="loader-2" class="w-8 h-8 animate-spin text-brand-500"></i>
+                                    <p class="font-semibold">جاري تحميل البيانات من قاعدة البيانات...</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- النافذة المنبثقة لإضافة/تعديل صنف (تفتح عند ضغط F9) -->
+    <div id="shortage-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden modal-enter">
+            <!-- رأس النافذة -->
+            <div class="bg-slate-50 px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-brand-100 text-brand-700 rounded-xl">
+                        <i data-lucide="package-plus" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="modal-title" class="font-extrabold text-slate-900 text-base">إضافة صنف للنواقص</h3>
+                        <p id="clipboard-hint" class="text-xs text-brand-600 font-semibold">تم جلب الصنف من الحافظة تلقائياً</p>
+                    </div>
+                </div>
+                <button onclick="closeShortageModal()" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- نموذج الإدخال -->
+            <form id="shortage-form" onsubmit="handleFormSubmit(event)" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id" value="">
+
+                <!-- اسم الصنف -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="item-name" class="block text-xs font-bold text-slate-700">اسم الصنف المنسوخ <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="pasteFromClipboard()" class="text-xs text-brand-600 hover:text-brand-700 font-bold flex items-center gap-1">
+                            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+                            <span>لصق من الحافظة</span>
+                        </button>
+                    </div>
+                    <input type="text" id="item-name" required placeholder="اسم الصنف..." 
+                        class="w-full px-4 py-2.5 bg-brand-50/50 border-2 border-brand-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:border-brand-500 focus:bg-white transition-all">
+                </div>
+
+                <!-- الكمية المطلوبة ورقم هاتف العميل -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label for="item-qty" class="block text-xs font-bold text-slate-700 mb-1.5">الكمية المطلوبة <span class="text-rose-500">*</span></label>
+                        <input type="number" id="item-qty" min="1" value="1" required 
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                    </div>
+
+                    <div>
+                        <label for="customer-phone" class="block text-xs font-bold text-slate-700 mb-1.5">رقم هاتف العميل (اختياري)</label>
+                        <input type="tel" id="customer-phone" dir="ltr" placeholder="01xxxxxxxxx" 
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-right font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                    </div>
+                </div>
+
+                <!-- حالة الطلب -->
+                <div>
+                    <label for="item-status" class="block text-xs font-bold text-slate-700 mb-1.5">حالة الطلب</label>
+                    <select id="item-status" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all">
+                        <option value="تحت الطلب" selected>🟡 تحت الطلب</option>
+                        <option value="تم الطلب">🔵 تم الطلب</option>
+                        <option value="تم الانهاء">🟢 تم الإنهاء</option>
+                    </select>
+                </div>
+
+                <!-- الملاحظات -->
+                <div>
+                    <label for="item-notes" class="block text-xs font-bold text-slate-700 mb-1.5">ملاحظات إضافية</label>
+                    <textarea id="item-notes" rows="2" placeholder="مثال: العميل مستعجل، شركة معينة، بديل..." 
+                        class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:bg-white transition-all resize-none"></textarea>
+                </div>
+
+                <!-- أزرار الحفظ والإلغاء -->
+                <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeShortageModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition-colors">
+                        إلغاء (Esc)
+                    </button>
+                    <button type="submit" id="save-btn" class="flex items-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 active:scale-95 text-white rounded-xl text-sm font-bold shadow-lg shadow-brand-600/25 transition-all">
+                        <i data-lucide="save" class="w-4 h-4"></i>
+                        <span>حفظ وإضافة</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد الحذف المخصصة (بديل آمن لـ confirm) -->
+    <div id="delete-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 text-center modal-enter">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="trash-2" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900">حذف الصنف من السجل؟</h3>
+            <p id="delete-item-name" class="text-sm text-slate-500 mt-1 font-semibold"></p>
+            <div class="mt-6 flex items-center justify-center gap-3">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors">
+                    تراجع
+                </button>
+                <button id="confirm-delete-btn" class="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 transition-colors">
+                    نعم، احذف
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نظام الإشعارات العائمة (Toast Notifications) -->
+    <div id="toast-container" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- سكربت الربط مع Firebase Realtime Database والمنطق البرمجي -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getDatabase, ref, push, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+        // تهيئة إعدادات Firebase Realtime Database الخاصة بك
+        const firebaseConfig = {
+            databaseURL: "https://qr-1-757bd-default-rtdb.firebaseio.com/"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        // مسار تخزين النواقص في قاعدة البيانات
+        const shortagesRef = ref(db, 'pharmacy_shortages');
+
+        // متغيرات الحالة العامة
+        let allShortages = [];
+        let currentFilter = 'all';
+        let itemToDeleteId = null;
+
+        // تفعيل أيقونات Lucide
+        lucide.createIcons();
+
+        // الاستماع الفوري للتغييرات في قاعدة البيانات
+        onValue(shortagesRef, (snapshot) => {
+            updateConnectionStatus(true);
+            const data = snapshot.val();
+            allShortages = [];
+
+            if (data) {
+                Object.keys(data).forEach((key) => {
+                    allShortages.push({
+                        id: key,
+                        ...data[key]
+                    });
+                });
+                // ترتيب العناصر من الأحدث إلى الأقدم
+                allShortages.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+            }
+
+            updateStats();
+            renderTable();
+        }, (error) => {
+            console.error("Firebase Error:", error);
+            updateConnectionStatus(false);
+            showToast("حدث خطأ في الاتصال بقاعدة البيانات", "error");
+        });
+
+        // تحديث مؤشر حالة الاتصال
+        function updateConnectionStatus(isConnected) {
+            const statusEl = document.getElementById('connection-status');
+            if (isConnected) {
+                statusEl.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200";
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>متصل بقاعدة البيانات</span>`;
+            } else {
+                statusEl.className = "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200";
+                statusEl.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span><span>غير متصل</span>`;
+            }
+        }
+
+        // تحديث الإحصائيات
+        function updateStats() {
+            const total = allShortages.length;
+            const pending = allShortages.filter(i => i.status === 'تحت الطلب').length;
+            const ordered = allShortages.filter(i => i.status === 'تم الطلب').length;
+            const completed = allShortages.filter(i => i.status === 'تم الانهاء').length;
+
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-pending').textContent = pending;
+            document.getElementById('stat-ordered').textContent = ordered;
+            document.getElementById('stat-completed').textContent = completed;
+        }
+
+        // عرض الجدول وتطبيق البحث والفلترة
+        window.renderTable = function() {
+            const tbody = document.getElementById('shortages-tbody');
+            const searchQuery = document.getElementById('search-input').value.trim().toLowerCase();
+
+            const filtered = allShortages.filter(item => {
+                const matchesFilter = currentFilter === 'all' || item.status === currentFilter;
+                const matchesSearch = !searchQuery || 
+                    (item.name && item.name.toLowerCase().includes(searchQuery)) ||
+                    (item.phone && item.phone.includes(searchQuery)) ||
+                    (item.notes && item.notes.toLowerCase().includes(searchQuery));
+                return matchesFilter && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="py-12 text-center text-slate-400">
+                            <div class="flex flex-col items-center justify-center gap-2">
+                                <i data-lucide="inbox" class="w-10 h-10 text-slate-300"></i>
+                                <p class="font-bold text-slate-600">لا توجد أصناف مطابقة للعرض</p>
+                                <p class="text-xs">انسخ اسم الصنف ثم اضغط <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded">F9</kbd> لإضافة صنف جديد</p>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(item => {
+                const dateStr = item.createdAt ? new Date(item.createdAt).toLocaleString('ar-EG', {
+                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                }) : '-';
+
+                // تنسيق ألوان قائمة الحالة
+                let statusStyle = "bg-amber-50 text-amber-800 border-amber-200";
+                if (item.status === 'تم الطلب') statusStyle = "bg-blue-50 text-blue-800 border-blue-200";
+                if (item.status === 'تم الانهاء') statusStyle = "bg-emerald-50 text-emerald-800 border-emerald-200";
+
+                const rowOpacity = item.status === 'تم الانهاء' ? 'bg-slate-50/60 opacity-80' : 'hover:bg-slate-50/80';
+
+                return `
+                    <tr class="${rowOpacity} transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="font-bold text-slate-900 ${item.status === 'تم الانهاء' ? 'line-through text-slate-500' : ''}">${escapeHtml(item.name)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-800">
+                                ${item.quantity || 1}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            ${item.phone ? `
+                                <a href="tel:${escapeHtml(item.phone)}" dir="ltr" class="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:underline">
+                                    <i data-lucide="phone" class="w-3.5 h-3.5"></i>
+                                    <span>${escapeHtml(item.phone)}</span>
+                                </a>
+                            ` : '<span class="text-slate-400 text-xs">-</span>'}
+                        </td>
+                        <td class="py-3.5 px-4 max-w-xs">
+                            <p class="text-xs text-slate-600 truncate" title="${escapeHtml(item.notes || '')}">
+                                ${escapeHtml(item.notes || '-')}
+                            </p>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">
+                            ${dateStr}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <select onchange="changeItemStatus('${item.id}', this.value)" 
+                                class="px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500 transition-all ${statusStyle}">
+                                <option value="تحت الطلب" ${item.status === 'تحت الطلب' ? 'selected' : ''}>🟡 تحت الطلب</option>
+                                <option value="تم الطلب" ${item.status === 'تم الطلب' ? 'selected' : ''}>🔵 تم الطلب</option>
+                                <option value="تم الانهاء" ${item.status === 'تم الانهاء' ? 'selected' : ''}>🟢 تم الإنهاء</option>
+                            </select>
+                        </td>
+                        <td class="py-3.5 px-4 text-center">
+                            <div class="flex items-center justify-center gap-1">
+                                <button onclick="editItem('${item.id}')" title="تعديل" class="p-2 text-slate-500 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors">
+                                    <i data-lucide="edit-3" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="promptDelete('${item.id}', '${escapeHtml(item.name).replace(/'/g, "\\'")}')" title="حذف" class="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        };
+
+        // تغيير الفلتر النشط
+        window.setFilter = function(status) {
+            currentFilter = status;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.className = "filter-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap";
+            });
+            const activeBtn = document.getElementById(`filter-${status}`);
+            if (activeBtn) {
+                activeBtn.className = "filter-btn active px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition-all whitespace-nowrap";
+            }
+            renderTable();
+        };
+
+        // فتح نافذة الإضافة وجلب النص المنسوخ من الحافظة (Clipboard)
+        window.openShortageModal = async function(isEdit = false) {
+            const modal = document.getElementById('shortage-modal');
+            const form = document.getElementById('shortage-form');
+            const hint = document.getElementById('clipboard-hint');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (!isEdit) {
+                form.reset();
+                document.getElementById('edit-id').value = '';
+                document.getElementById('modal-title').textContent = 'إضافة صنف للنواقص';
+                document.getElementById('item-qty').value = 1;
+                document.getElementById('item-status').value = 'تحت الطلب';
+
+                // محاولة قراءة الحافظة تلقائياً
+                try {
+                    const clipText = await navigator.clipboard.readText();
+                    if (clipText && clipText.trim().length > 0) {
+                        document.getElementById('item-name').value = clipText.trim();
+                        hint.textContent = '✅ تم جلب الصنف المنسوخ تلقائياً!';
+                        hint.className = 'text-xs text-emerald-600 font-bold';
+                        // التركيز على حقل الكمية مباشرة لتسريع الإدخال
+                        setTimeout(() => {
+                            const qtyInput = document.getElementById('item-qty');
+                            qtyInput.focus();
+                            qtyInput.select();
+                        }, 50);
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("Clipboard read permission needed or empty:", err);
+                }
+
+                hint.textContent = 'اكتب اسم الصنف أو اضغط لصق من الحافظة';
+                hint.className = 'text-xs text-slate-500 font-semibold';
+                setTimeout(() => document.getElementById('item-name').focus(), 50);
+            }
+        };
+
+        // زر اللصق اليدوي داخل النافذة
+        window.pasteFromClipboard = async function() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text && text.trim()) {
+                    document.getElementById('item-name').value = text.trim();
+                    showToast("تم لصق النص من الحافظة", "success");
+                } else {
+                    showToast("الحافظة فارغة حالياً", "warning");
+                }
+            } catch (err) {
+                showToast("يرجى السماح للمتصفح بالوصول للحافظة أو استخدم Ctrl+V", "warning");
+            }
+        };
+
+        // إغلاق النافذة المنبثقة
+        window.closeShortageModal = function() {
+            const modal = document.getElementById('shortage-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // حفظ أو تعديل الصنف في Firebase
+        window.handleFormSubmit = async function(e) {
+            e.preventDefault();
+            const saveBtn = document.getElementById('save-btn');
+            saveBtn.disabled = true;
+
+            const editId = document.getElementById('edit-id').value;
+            const itemData = {
+                name: document.getElementById('item-name').value.trim(),
+                quantity: parseInt(document.getElementById('item-qty').value) || 1,
+                phone: document.getElementById('customer-phone').value.trim(),
+                status: document.getElementById('item-status').value,
+                notes: document.getElementById('item-notes').value.trim(),
+                updatedAt: Date.now()
+            };
+
+            try {
+                if (editId) {
+                    // تحديث صنف موجود
+                    const itemRef = ref(db, `pharmacy_shortages/${editId}`);
+                    await update(itemRef, itemData);
+                    showToast("تم تحديث بيانات الصنف بنجاح", "success");
+                } else {
+                    // إضافة صنف جديد
+                    itemData.createdAt = Date.now();
+                    const newRef = push(shortagesRef);
+                    await set(newRef, itemData);
+                    showToast(`تمت إضافة "${itemData.name}" إلى النواقص`, "success");
+                }
+                closeShortageModal();
+            } catch (error) {
+                console.error("Save error:", error);
+                showToast("حدث خطأ أثناء الحفظ، حاول مرة أخرى", "error");
+            } finally {
+                saveBtn.disabled = false;
+            }
+        };
+
+        // فتح نافذة التعديل لبيانات صنف موجود
+        window.editItem = function(id) {
+            const item = allShortages.find(i => i.id === id);
+            if (!item) return;
+
+            document.getElementById('edit-id').value = item.id;
+            document.getElementById('modal-title').textContent = 'تعديل بيانات الصنف';
+            document.getElementById('clipboard-hint').textContent = 'تعديل السجل المحفوظ';
+            document.getElementById('clipboard-hint').className = 'text-xs text-slate-500 font-semibold';
+
+            document.getElementById('item-name').value = item.name || '';
+            document.getElementById('item-qty').value = item.quantity || 1;
+            document.getElementById('customer-phone').value = item.phone || '';
+            document.getElementById('item-status').value = item.status || 'تحت الطلب';
+            document.getElementById('item-notes').value = item.notes || '';
+
+            openShortageModal(true);
+        };
+
+        // تحديث حالة الطلب مباشرة من الجدول
+        window.changeItemStatus = async function(id, newStatus) {
+            try {
+                const itemRef = ref(db, `pharmacy_shortages/${id}`);
+                await update(itemRef, {
+                    status: newStatus,
+                    updatedAt: Date.now()
+                });
+                showToast(`تم تغيير الحالة إلى: ${newStatus}`, "success");
+            } catch (error) {
+                console.error("Status update error:", error);
+                showToast("فشل تحديث الحالة", "error");
+            }
+        };
+
+        // تأكيد الحذف
+        window.promptDelete = function(id, name) {
+            itemToDeleteId = id;
+            document.getElementById('delete-item-name').textContent = name;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        window.closeDeleteModal = function() {
+            itemToDeleteId = null;
+            const modal = document.getElementById('delete-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('confirm-delete-btn').addEventListener('click', async () => {
+            if (!itemToDeleteId) return;
+            try {
+                const itemRef = ref(db, `pharmacy_shortages/${itemToDeleteId}`);
+                await remove(itemRef);
+                showToast("تم حذف الصنف نهائياً", "success");
+            } catch (error) {
+                console.error("Delete error:", error);
+                showToast("حدث خطأ أثناء الحذف", "error");
+            } finally {
+                closeDeleteModal();
+            }
+        });
+
+        // الاستماع لزر F9 وزر Escape على مستوى الصفحة بالكامل
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'F9') {
+                e.preventDefault(); // منع أي سلوك افتراضي للمتصفح
+                openShortageModal(false);
+            } else if (e.key === 'Escape') {
+                closeShortageModal();
+                closeDeleteModal();
+            }
+        });
+
+        // دالة عرض الإشعارات العائمة
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            let bgClass = 'bg-slate-900 text-white';
+            let icon = 'check-circle';
+            if (type === 'success') {
+                bgClass = 'bg-emerald-600 text-white';
+                icon = 'check-circle-2';
+            } else if (type === 'error') {
+                bgClass = 'bg-rose-600 text-white';
+                icon = 'alert-circle';
+            } else if (type === 'warning') {
+                bgClass = 'bg-amber-500 text-white';
+                icon = 'info';
+            }
+
+            toast.className = `${bgClass} px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-bold transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+            
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // حماية النصوص من الثغرات (XSS)
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
