@@ -1,0 +1,1990 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>كشكول نواقص فرع ولاء | F9</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- خط Cairo العربي -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- أيقونات FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- مكتبة SheetJS لتصدير وقراءة Excel -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Firebase SDK للمزامنة الفورية والمستقرة -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #f1f5f9;
+        }
+        .modal-animate {
+            animation: popIn 0.18s ease-out forwards;
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.95) translateY(-8px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+
+        /* تنسيق الطباعة وتصدير PDF بدقة عالية وبدون صفحات فارغة */
+        @media print {
+            body * {
+                visibility: hidden !important;
+            }
+            #printAreaContainer, #printAreaContainer * {
+                visibility: visible !important;
+            }
+            #printAreaContainer {
+                display: block !important;
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                background: #ffffff !important;
+                padding: 10mm !important;
+                margin: 0 !important;
+            }
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- الشريط العلوي -->
+    <header class="bg-slate-900 text-white shadow-lg sticky top-0 z-30 border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-teal-500 text-slate-950 p-2.5 rounded-xl shadow-md">
+                    <i class="fa-solid fa-book-medical text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-lg sm:text-xl font-black tracking-tight text-white">كشكول نواقص فرع ولاء</h1>
+                        <span id="dbStatusBadge" class="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                            <span>جاري الاتصال...</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">انسخ الصنف (<kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-teal-300 font-mono">Ctrl+C</kbd>) ثم اضغط <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-amber-300 font-mono font-bold">F9</kbd> للإضافة • أو <kbd class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-300 font-mono font-bold">F8</kbd> لتنسيق رقم واتساب</p>
+                </div>
+            </div>
+
+            <!-- أزرار التحكم والتصدير -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="syncCloudBtn" onclick="syncLocalToCloud()" class="hidden bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>مزامنة السحابة</span>
+                </button>
+
+                <!-- زر جرس التذكير الذكي بالأصناف تحت الطلب -->
+                <button onclick="openReminderModal()" id="reminderBellBtn" title="تذكير بالأصناف التي لم تُطلب بعد" class="relative bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 px-3 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition">
+                    <i id="reminderBellIcon" class="fa-solid fa-bell"></i>
+                    <span class="hidden md:inline">تذكير الطلبات</span>
+                    <span id="reminderBellCount" class="bg-amber-500 text-slate-950 font-black px-1.5 py-0.2 rounded-full text-[11px]">0</span>
+                </button>
+
+                <!-- زر تفعيل/كتم التنبيه الصوتي الدوري -->
+                <button onclick="toggleSoundReminder()" id="soundToggleBtn" title="تشغيل/إيقاف صوت التذكير الدوري" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-teal-400 p-2 rounded-xl transition">
+                    <i id="soundToggleIcon" class="fa-solid fa-volume-high"></i>
+                </button>
+
+                <button onclick="openAddModal(true)" class="bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold px-4 py-2 rounded-xl text-xs sm:text-sm transition flex items-center gap-2 shadow-md active:scale-95">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>إضافة صنف (F9)</span>
+                </button>
+
+                <button onclick="cleanAndRecopyWhatsAppNumber()" title="تنظيف رقم واتساب من المسافات والفواصل وإعادة نسخه (F8)" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow active:scale-95">
+                    <i class="fa-solid fa-phone-flip"></i>
+                    <span>تنظيف رقم (F8)</span>
+                </button>
+
+                <button onclick="openSheetAnalyzerModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-file-import"></i>
+                    <span>تحليل شيت نواقص</span>
+                </button>
+
+                <button onclick="copyAllVisibleList()" title="نسخ قائمة الأصناف المعروضة نصياً" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i>
+                    <span class="hidden lg:inline">نسخ القائمة</span>
+                </button>
+
+                <button onclick="sendWhatsAppReport()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                    <i class="fa-brands fa-whatsapp text-sm"></i>
+                    <span class="hidden sm:inline">إرسال واتساب</span>
+                </button>
+
+                <button onclick="openExportModal('excel')" class="bg-green-700 hover:bg-green-600 text-white font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-file-excel"></i>
+                    <span>Excel</span>
+                </button>
+
+                <button onclick="openExportModal('pdf')" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow">
+                    <i class="fa-solid fa-file-pdf"></i>
+                    <span>PDF</span>
+                </button>
+
+                <button onclick="fetchAllFromFirebase(true)" title="تحديث البيانات" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 p-2 rounded-xl transition">
+                    <i id="refreshIcon" class="fa-solid fa-rotate-right"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- شريط التذكير النشط المستمر للأصناف التي لم يتم طلبها بعد -->
+    <div id="activeReminderBar" class="hidden bg-gradient-to-l from-amber-500 via-amber-400 to-yellow-400 text-slate-950 px-4 py-2 shadow-sm border-b border-amber-500">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+            <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-slate-950 text-amber-400 flex items-center justify-center animate-bounce">
+                    <i class="fa-solid fa-bell"></i>
+                </span>
+                <span id="activeReminderText">تنبيه: يوجد أصناف في حالة "تحت الطلب" لم يتم طلبها وتغيير حالتها بعد!</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="openReminderModal()" class="bg-slate-950 hover:bg-slate-800 text-white px-3 py-1 rounded-lg transition">
+                    عرض الأصناف وتأكيد الطلب
+                </button>
+                <button onclick="setStatusFilter('تحت الطلب')" class="bg-white/80 hover:bg-white text-slate-950 px-3 py-1 rounded-lg transition">
+                    فلترة تحت الطلب
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- تنبيه حالة الاتصال السحابي -->
+    <div id="firebaseBanner" class="hidden bg-amber-50 border-b border-amber-300 text-amber-950 px-4 py-2.5">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-600 text-base"></i>
+                <span id="bannerMsg" class="font-bold">تنبيه: الصفحة تعمل بالوضع المحلي الآمن حالياً.</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="fetchAllFromFirebase(true)" class="bg-white border border-amber-400 text-amber-900 font-bold px-3 py-1 rounded-lg">إعادة المحاولة</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 space-y-5">
+
+        <!-- بطاقات الإحصائيات -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-slate-500">إجمالي النواقص</p>
+                    <p id="statTotal" class="text-2xl font-black text-slate-800 mt-1">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-layer-group"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-amber-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-amber-700">تحت الطلب</p>
+                    <p id="statPending" class="text-2xl font-black text-amber-600 mt-1">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-clock"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-blue-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-blue-700">تم الطلب</p>
+                    <p id="statOrdered" class="text-2xl font-black text-blue-600 mt-1">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-truck-fast"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-emerald-200 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-emerald-700">تم الإنهاء</p>
+                    <p id="statCompleted" class="text-2xl font-black text-emerald-600 mt-1">0</p>
+                </div>
+                <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-circle-check"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- شريط البحث والفلاتر العامة -->
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="globalSearch" oninput="renderTable()" placeholder="بحث شامل في اسم الصنف، الفرع، رقم الهاتف، أو الملاحظات..."
+                        class="w-full pr-10 pl-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white">
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500">النوع:</span>
+                    <select id="typeFilter" onchange="renderTable()" class="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <option value="all">الكل (عادي وفروع)</option>
+                        <option value="عادي">صنف عادي فقط</option>
+                        <option value="من فرع">صنف من فرع فقط</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center gap-1.5 overflow-x-auto">
+                    <button onclick="setStatusFilter('all')" id="btn-filter-all" class="status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition whitespace-nowrap">الكل</button>
+                    <button onclick="setStatusFilter('تحت الطلب')" id="btn-filter-تحت الطلب" class="status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-amber-50 transition whitespace-nowrap">🟡 تحت الطلب</button>
+                    <button onclick="setStatusFilter('تم الطلب')" id="btn-filter-تم الطلب" class="status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-blue-50 transition whitespace-nowrap">🔵 تم الطلب</button>
+                    <button onclick="setStatusFilter('تم الانهاء')" id="btn-filter-تم الانهاء" class="status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-emerald-50 transition whitespace-nowrap">🟢 تم الإنهاء</button>
+                </div>
+            </div>
+
+            <!-- شريط الإجراءات الجماعية عند التحديد -->
+            <div id="bulkActionBar" class="hidden pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-teal-50/70 p-2.5 rounded-xl">
+                <div class="flex items-center gap-2 text-xs font-extrabold text-teal-900">
+                    <i class="fa-solid fa-check-double text-teal-600"></i>
+                    <span>تم تحديد (<span id="selectedCount">0</span>) صنف</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button onclick="bulkUpdateStatus('تحت الطلب')" class="px-2.5 py-1.5 bg-amber-500 text-white rounded-lg text-xs font-bold hover:bg-amber-600">تحويل لتحت الطلب</button>
+                    <button onclick="bulkUpdateStatus('تم الطلب')" class="px-2.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-bold hover:bg-blue-700">تحويل لتم الطلب</button>
+                    <button onclick="bulkUpdateStatus('تم الانهاء')" class="px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700">تحويل لتم الإنهاء</button>
+                    <button onclick="bulkDeleteSelected()" class="px-2.5 py-1.5 bg-rose-600 text-white rounded-lg text-xs font-bold hover:bg-rose-700">حذف المحدد</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- جدول عرض النواقص مع الترتيب والبحث في رؤوس الأعمدة -->
+        <div class="bg-white rounded-2xl border border-slate-300 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-right border-collapse">
+                    <thead>
+                        <tr class="bg-slate-800 text-white text-xs font-bold select-none">
+                            <th class="py-3 px-3 text-center w-10 border-l border-slate-700">
+                                <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this.checked)" class="w-4 h-4 rounded accent-teal-500 cursor-pointer">
+                            </th>
+                            <th onclick="toggleSort('name')" class="py-3 px-4 min-w-[260px] border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>اسم الصنف</span>
+                                    <i id="sort-icon-name" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('qty')" class="py-3 px-3 w-24 text-center border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-center gap-1">
+                                    <span>الكمية</span>
+                                    <i id="sort-icon-qty" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('itemType')" class="py-3 px-3 w-36 border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>النوع / الفرع</span>
+                                    <i id="sort-icon-itemType" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('phone')" class="py-3 px-3 w-36 border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>هاتف العميل</span>
+                                    <i id="sort-icon-phone" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('notes')" class="py-3 px-3 min-w-[160px] border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>ملاحظات</span>
+                                    <i id="sort-icon-notes" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('status')" class="py-3 px-3 w-36 border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>حالة الطلب</span>
+                                    <i id="sort-icon-status" class="fa-solid fa-sort text-slate-400"></i>
+                                </div>
+                            </th>
+                            <th onclick="toggleSort('timestamp')" class="py-3 px-3 w-36 border-l border-slate-700 cursor-pointer hover:bg-slate-700 transition">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span>التاريخ</span>
+                                    <i id="sort-icon-timestamp" class="fa-solid fa-sort-down text-teal-400"></i>
+                                </div>
+                            </th>
+                            <th class="py-3 px-3 w-24 text-center">إجراءات</th>
+                        </tr>
+
+                        <!-- صف البحث المباشر داخل كل عمود -->
+                        <tr class="bg-slate-100 border-b-2 border-slate-300 text-xs">
+                            <th class="p-1.5 text-center border-l border-slate-200">
+                                <button onclick="clearColumnFilters()" title="مسح فلاتر الأعمدة" class="text-slate-500 hover:text-rose-600 p-1">
+                                    <i class="fa-solid fa-filter-circle-xmark"></i>
+                                </button>
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-name" oninput="renderTable()" placeholder="بحث بالصنف..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-qty" oninput="renderTable()" placeholder="كمية..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs text-center font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-branch" oninput="renderTable()" placeholder="بحث بالفرع..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-phone" oninput="renderTable()" placeholder="بحث بالهاتف..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-notes" oninput="renderTable()" placeholder="بحث بالملاحظات..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <select id="col-filter-status" onchange="renderTable()" class="w-full px-1.5 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                                    <option value="">الكل</option>
+                                    <option value="تحت الطلب">تحت الطلب</option>
+                                    <option value="تم الطلب">تم الطلب</option>
+                                    <option value="تم الانهاء">تم الإنهاء</option>
+                                </select>
+                            </th>
+                            <th class="p-1.5 border-l border-slate-200">
+                                <input type="text" id="col-filter-date" oninput="renderTable()" placeholder="التاريخ..." class="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-normal focus:outline-none focus:border-teal-500">
+                            </th>
+                            <th class="p-1.5 text-center text-[11px] text-slate-400">فلترة</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="shortagesTableBody" class="divide-y divide-slate-200 text-sm">
+                        <tr>
+                            <td colspan="9" class="py-12 text-center text-slate-500">
+                                <i class="fa-solid fa-spinner fa-spin text-2xl text-teal-600 mb-2"></i>
+                                <p class="font-bold">جاري تحميل الأصناف...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- نافذة إضافة / تعديل صنف (F9) -->
+    <div id="itemModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden modal-animate border border-slate-200">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-teal-500 text-slate-950 p-2 rounded-xl">
+                        <i class="fa-solid fa-capsules"></i>
+                    </div>
+                    <div>
+                        <h3 id="modalHeading" class="font-black text-base">إضافة صنف لكشكول النواقص</h3>
+                        <p id="clipboardStatusText" class="text-xs text-teal-300 font-semibold">جاهز للإدخال السريع</p>
+                    </div>
+                </div>
+                <button onclick="closeItemModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <form id="itemForm" onsubmit="saveItemForm(event)" class="p-6 space-y-4">
+                <input type="hidden" id="editItemId">
+                <input type="hidden" id="editItemPath">
+
+                <!-- تنبيه التكرار الذكي -->
+                <div id="duplicateAlert" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-3 text-xs">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="text-amber-900 font-bold">
+                            <i class="fa-solid fa-circle-info text-amber-600 ml-1"></i>
+                            هذا الصنف مسجل مسبقاً بكمية (<span id="dupExistingQty">0</span>)!
+                        </div>
+                        <button type="button" onclick="mergeWithExistingItem()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-xl shrink-0">
+                            دمج الكمية مع الموجود
+                        </button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-xs font-extrabold text-slate-700">اسم الصنف <span class="text-rose-500">*</span></label>
+                        <button type="button" onclick="manualPasteClipboard()" class="text-xs text-teal-600 hover:text-teal-700 font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-paste"></i>
+                            <span>لصق من الحافظة</span>
+                        </button>
+                    </div>
+                    <input type="text" id="inputName" list="itemNamesList" oninput="checkDuplicateName(this.value)" required placeholder="اكتب أو الصق اسم الصنف..."
+                        class="w-full px-4 py-2.5 bg-teal-50/50 border-2 border-teal-300 rounded-xl text-sm font-extrabold text-slate-900 focus:outline-none focus:border-teal-600 focus:bg-white">
+                    <datalist id="itemNamesList"></datalist>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">نوع الطلب</label>
+                        <select id="inputItemType" onchange="toggleBranchField()" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="عادي">📦 صنف عادي (شركة/مخزن)</option>
+                            <option value="من فرع">🏪 صنف من فرع</option>
+                        </select>
+                    </div>
+
+                    <div id="branchNameWrapper" class="hidden">
+                        <label class="block text-xs font-extrabold text-indigo-700 mb-1">اسم الفرع المطلوب منه <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputBranchName" list="branchNamesList" placeholder="اكتب اسم الفرع..."
+                            class="w-full px-3 py-2.5 bg-indigo-50/60 border border-indigo-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        <datalist id="branchNamesList"></datalist>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">الكمية المطلوبة <span class="text-rose-500">*</span></label>
+                        <input type="number" id="inputQty" min="1" value="1" required
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">رقم هاتف العميل</label>
+                        <input type="tel" id="inputPhone" dir="ltr" placeholder="01xxxxxxxxx"
+                            class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-right text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة الطلب</label>
+                        <select id="inputStatus" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="تحت الطلب">🟡 تحت الطلب</option>
+                            <option value="تم الطلب">🔵 تم الطلب</option>
+                            <option value="تم الانهاء">🟢 تم الإنهاء</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">درجة الأولوية</label>
+                        <select id="inputPriority" class="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500">
+                            <option value="عادي">⚪ طلب عادي</option>
+                            <option value="مستعجل">🔥 مستعجل (عميل منتظر)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظات</label>
+                    <textarea id="inputNotes" rows="2" placeholder="أي تفاصيل إضافية..."
+                        class="w-full px-4 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500 resize-none"></textarea>
+                </div>
+
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeItemModal()" class="px-5 py-2.5 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100">إلغاء (Esc)</button>
+                    <button type="submit" id="submitItemBtn" class="bg-teal-600 hover:bg-teal-700 text-white font-extrabold px-6 py-2.5 rounded-xl text-sm shadow-lg flex items-center gap-2">
+                        <i class="fa-solid fa-floppy-disk"></i>
+                        <span>حفظ وإضافة</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار الأعمدة للتصدير (Excel / PDF) -->
+    <div id="exportModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden modal-animate border border-slate-200">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 id="exportModalTitle" class="font-black text-base">تصدير كشكول نواقص فرع ولاء</h3>
+                <button onclick="closeExportModal()" class="text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs font-bold text-slate-600">اختر الأعمدة التي ترغب في ظهورها داخل الملف المصدّر:</p>
+                <div class="grid grid-cols-2 gap-2.5 text-sm font-bold text-slate-800">
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="name" checked>
+                        <span>اسم الصنف</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="qty" checked>
+                        <span>الكمية</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="itemType" checked>
+                        <span>النوع / الفرع</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="status" checked>
+                        <span>حالة الطلب</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="phone">
+                        <span>هاتف العميل</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="notes">
+                        <span>ملاحظات</span>
+                    </label>
+                    <label class="flex items-center gap-2 p-2.5 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer col-span-2">
+                        <input type="checkbox" class="export-col-cb accent-teal-600 w-4 h-4" value="dateStr">
+                        <span>التاريخ والوقت</span>
+                    </label>
+                </div>
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button onclick="closeExportModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+                    <button onclick="executeSelectedExport()" class="bg-teal-600 hover:bg-teal-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-xs shadow">تصدير الملف الآن</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تأكيد الحذف -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 text-center modal-animate border border-slate-200">
+            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 text-xl">
+                <i class="fa-solid fa-trash-can"></i>
+            </div>
+            <h3 class="text-base font-black text-slate-900">تأكيد الحذف</h3>
+            <p id="confirmMessage" class="text-xs text-slate-600 mt-1 font-bold"></p>
+            <div class="mt-5 flex items-center gap-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs">تراجع</button>
+                <button id="confirmProceedBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs">نعم، احذف</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة التذكير الذكي بالأصناف التي لم يتم طلبها بعد -->
+    <div id="reminderModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden modal-animate border border-slate-200 flex flex-col max-h-[85vh]">
+            <div class="bg-amber-500 text-slate-950 px-6 py-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-bell text-xl animate-bounce"></i>
+                    <div>
+                        <h3 class="text-base font-black">تذكير الأصناف المعلقة (تحت الطلب)</h3>
+                        <p class="text-xs font-bold text-slate-900">اضغط "تم الطلب" بجانب كل صنف بمجرد طلبه لإيقاف التذكير عنه</p>
+                    </div>
+                </div>
+                <button onclick="closeReminderModal()" class="text-slate-900 hover:bg-black/10 p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div id="reminderModalList" class="p-4 overflow-y-auto space-y-2.5 flex-1 bg-slate-50"></div>
+            <div class="bg-white px-6 py-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button onclick="markAllPendingAsOrdered()" class="bg-blue-600 hover:bg-blue-700 text-white font-extrabold px-4 py-2 rounded-xl text-xs shadow">
+                    <i class="fa-solid fa-check-double ml-1"></i> تحويل الكل إلى "تم الطلب"
+                </button>
+                <button onclick="closeReminderModal()" class="px-5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs">تذكيري لاحقاً</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- حاوية الطباعة وتصدير PDF عالية الدقة -->
+    <div id="printAreaContainer" class="hidden"></div>
+
+    <!-- نافذة تحليل ومعالجة شيت المشتريات ومقارنته بكشكول النواقص -->
+    <div id="sheetAnalyzerModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-6xl w-full overflow-hidden modal-animate border border-slate-200 flex flex-col max-h-[92vh]">
+            <div class="bg-indigo-950 text-white px-6 py-4 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div class="bg-indigo-500 text-white p-2.5 rounded-xl">
+                        <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-black text-base sm:text-lg">معالج وتحليل شيت النواقص الذكي</h3>
+                        <p class="text-xs text-indigo-200">تنظيف الأعمدة • فلترة Suggest purchase (-) • ترتيب الرصيد 0 والأعلى معدلاً • تمييز [t] • مطابقة كشكول ولاء</p>
+                    </div>
+                </div>
+                <button onclick="closeSheetAnalyzerModal()" class="text-indigo-200 hover:text-white p-1.5 rounded-lg">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div class="flex flex-wrap items-center gap-3">
+                    <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs flex items-center gap-2 shadow transition">
+                        <i class="fa-solid fa-upload"></i>
+                        <span>اختر ملف Excel (مثل test13.xlsx)</span>
+                        <input type="file" id="purchaseSheetInput" accept=".xlsx,.xls,.csv" onchange="handlePurchaseSheetUpload(event)" class="hidden">
+                    </label>
+                    <span id="uploadedSheetFileName" class="text-xs font-bold text-slate-500">لم يتم اختيار ملف بعد</span>
+                </div>
+
+                <div id="analyzerStatsBar" class="hidden flex flex-wrap items-center gap-2 text-xs font-extrabold">
+                    <span class="bg-white border border-slate-300 px-2.5 py-1.5 rounded-xl text-slate-700">الإجمالي: <span id="anTotalCount" class="text-indigo-700">0</span></span>
+                    <span class="bg-rose-50 border border-rose-300 px-2.5 py-1.5 rounded-xl text-rose-700">رصيد صفر: <span id="anZeroCount">0</span></span>
+                    <span class="bg-purple-50 border border-purple-300 px-2.5 py-1.5 rounded-xl text-purple-800">مخزن [t]: <span id="anSpecialWarehouseCount">0</span></span>
+                    <span class="bg-amber-50 border border-amber-300 px-2.5 py-1.5 rounded-xl text-amber-800">مطابق للكشكول: <span id="anMatchedCount">0</span></span>
+                    <span class="bg-teal-50 border border-teal-300 px-2.5 py-1.5 rounded-xl text-teal-800">مضاف من الكشكول: <span id="anAddedFromKoshkCount">0</span></span>
+                    <button onclick="openSheetExportColumnSelector()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow">
+                        <i class="fa-solid fa-file-excel"></i>
+                        <span>تصدير Excel (اختيار الأعمدة)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="analyzerQuickFilters" class="hidden px-4 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="font-bold text-slate-500 ml-1">تصفية العرض:</span>
+                    <button onclick="setAnalyzerSubFilter('all')" id="an-sub-all" class="an-sub-btn px-3 py-1.5 rounded-lg font-extrabold bg-indigo-900 text-white">الكل</button>
+                    <button onclick="setAnalyzerSubFilter('zero')" id="an-sub-zero" class="an-sub-btn px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-700 hover:bg-rose-50">رصيد 0 فقط</button>
+                    <button onclick="setAnalyzerSubFilter('special_t')" id="an-sub-special_t" class="an-sub-btn px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-purple-800 hover:bg-purple-50">📦 مخزن [t] فقط</button>
+                    <button onclick="setAnalyzerSubFilter('normal_wh')" id="an-sub-normal_wh" class="an-sub-btn px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-700 hover:bg-slate-200">بدون [t]</button>
+                    <button onclick="setAnalyzerSubFilter('koshk_all')" id="an-sub-koshk_all" class="an-sub-btn px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-amber-800 hover:bg-amber-50">⭐ أصناف الكشكول فقط</button>
+                </div>
+                <div class="relative w-full sm:w-64">
+                    <i class="fa-solid fa-search text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="analyzerSearchInput" oninput="renderAnalyzedSheetPreview()" placeholder="بحث سريع في الشيت..." class="w-full pr-8 pl-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500">
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-auto p-4 bg-white">
+                <div id="analyzerEmptyState" class="py-14 text-center text-slate-400">
+                    <i class="fa-solid fa-file-excel text-5xl text-indigo-200 mb-3 block"></i>
+                    <p class="font-extrabold text-slate-700 text-sm">ارفع ملف الإكسل ليتم تنظيفه وترتيبه ومطابقته مع كشكول النواقص تلقائياً</p>
+                    <p class="text-xs text-slate-500 mt-1 max-w-2xl mx-auto">يقوم النظام بحذف الأعمدة الـ 11 الزائدة، فلترة عمود Suggest purchase (-)، تمييز أصناف مخزن [t]، تفكيك الاسم والتركيز والنوع، وإضافة نواقص الكشكول غير الموجودة بالشيت تلقائياً.</p>
+                </div>
+
+                <div id="analyzerTableWrapper" class="hidden overflow-x-auto border border-slate-300 rounded-2xl">
+                    <table class="w-full text-right border-collapse text-xs">
+                        <thead id="analyzerThead" class="bg-slate-800 text-white font-bold"></thead>
+                        <tbody id="analyzerTbody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة اختيار الأعمدة لتصدير الشيت المحلل -->
+    <div id="sheetExportColsModal" class="hidden fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden modal-animate border border-slate-200">
+            <div class="bg-indigo-950 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-base">اختر الأعمدة المراد تصديرها في شيت المشتريات</h3>
+                <button onclick="closeSheetExportColumnSelector()" class="text-indigo-200 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-xl"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <p class="text-xs font-bold text-slate-600">حدد الأعمدة التي ستظهر في ملف Excel النهائي:</p>
+                    <div class="flex gap-2 text-xs">
+                        <button type="button" onclick="toggleAllSheetExportCols(true)" class="text-indigo-600 font-extrabold hover:underline">تحديد الكل</button>
+                        <span class="text-slate-300">|</span>
+                        <button type="button" onclick="toggleAllSheetExportCols(false)" class="text-slate-500 font-bold hover:underline">إلغاء الكل</button>
+                    </div>
+                </div>
+                <div id="sheetExportColsCheckboxes" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto p-1 text-xs font-bold text-slate-800"></div>
+                <div class="pt-3 border-t border-slate-200 flex items-center justify-end gap-2">
+                    <button onclick="closeSheetExportColumnSelector()" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100">إلغاء</button>
+                    <button onclick="confirmExportAnalyzedSheet()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-xs shadow flex items-center gap-1.5">
+                        <i class="fa-solid fa-download"></i>
+                        <span>تصدير Excel الآن</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- حاوية الإشعارات -->
+    <div id="toastContainer" class="fixed bottom-5 left-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        // ==========================================
+        // 1. الإعدادات والمتغيرات العامة
+        // ==========================================
+        const FIREBASE_DB_URL = "https://f9-in-5a60f-default-rtdb.firebaseio.com";
+        const PRIMARY_NODE = "shortages_list";
+        const LOCAL_STORAGE_KEY = "walaa_shortages_cache_v3";
+
+        let firebaseDbInstance = null;
+        try {
+            if (typeof firebase !== "undefined") {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp({ databaseURL: FIREBASE_DB_URL });
+                }
+                firebaseDbInstance = firebase.database();
+            }
+        } catch (err) {
+            console.warn("Firebase SDK init skipped, using REST fallback:", err);
+        }
+
+        let allItems = [];
+        let currentStatusFilter = 'all';
+        let currentSortCol = 'timestamp';
+        let currentSortDir = 'desc';
+        let selectedIds = new Set();
+        let duplicateMatchItem = null;
+        let exportFormat = 'excel';
+        let soundEnabled = true;
+        let isCloudOnline = false;
+        let isFetching = false;
+        let pendingConfirmAction = null;
+
+        // متغيرات معالج شيت المشتريات
+        let analyzedSheetRows = [];
+        let analyzedSheetHeaders = [];
+        let analyzerSubFilter = 'all';
+
+        // ==========================================
+        // 2. دوال مساعدة (أمان، كاش محلي، تنبيهات، صوت)
+        // ==========================================
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveLocalCache(items) {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(items));
+            } catch (e) {
+                console.warn("Local cache save error:", e);
+            }
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            let bg = 'bg-slate-900 text-white';
+            let icon = 'fa-circle-info';
+            if (type === 'success') { bg = 'bg-emerald-600 text-white'; icon = 'fa-circle-check'; }
+            else if (type === 'error') { bg = 'bg-rose-600 text-white'; icon = 'fa-circle-exclamation'; }
+            else if (type === 'warning') { bg = 'bg-amber-500 text-slate-950'; icon = 'fa-triangle-exclamation'; }
+
+            toast.className = `${bg} px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-bold transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon} text-base"></i><span>${escapeHtml(message)}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function playReminderChime() {
+            if (!soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.45);
+            } catch {}
+        }
+
+        function toggleSoundReminder() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('soundToggleIcon');
+            if (icon) {
+                icon.className = soundEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark text-slate-500';
+            }
+            showToast(soundEnabled ? 'تم تفعيل صوت التذكير الدوري' : 'تم كتم صوت التذكير الدوري', 'info');
+        }
+
+        function copyTextToClipboard(text, label = 'النص') {
+            if (!text) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast(`تم نسخ ${label}: ${text}`, 'success'))
+                    .catch(() => fallbackCopyText(text, label));
+            } else {
+                fallbackCopyText(text, label);
+            }
+        }
+
+        function fallbackCopyText(text, label) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast(`تم نسخ ${label}: ${text}`, 'success');
+            } catch {
+                showToast('تعذر النسخ التلقائي', 'warning');
+            }
+            ta.remove();
+        }
+
+        // ==========================================
+        // 3. الاتصال بقاعدة البيانات (Firebase Dual-Engine)
+        // ==========================================
+        function updateConnectionBadge(online, text) {
+            isCloudOnline = online;
+            const badge = document.getElementById('dbStatusBadge');
+            const banner = document.getElementById('firebaseBanner');
+            if (online) {
+                badge.className = "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1.5";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>${escapeHtml(text || 'متصل بالسحابة')}</span>`;
+                banner.classList.add('hidden');
+            } else {
+                badge.className = "bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1.5";
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>${escapeHtml(text || 'وضع محلي')}</span>`;
+                banner.classList.remove('hidden');
+            }
+        }
+
+        function parseRootSnapshot(data) {
+            const list = [];
+            if (!data || typeof data !== 'object') return list;
+
+            const processBucket = (bucket, pathName) => {
+                if (!bucket || typeof bucket !== 'object') return;
+                Object.keys(bucket).forEach(key => {
+                    const val = bucket[key];
+                    if (val && typeof val === 'object' && (val.name || val.itemName)) {
+                        list.push({
+                            id: key,
+                            path: pathName,
+                            name: String(val.name || val.itemName || '').trim(),
+                            qty: parseInt(val.qty || val.quantity || 1) || 1,
+                            itemType: val.itemType || 'عادي',
+                            branchName: val.branchName || '',
+                            phone: val.phone || '',
+                            notes: val.notes || '',
+                            status: val.status || 'تحت الطلب',
+                            priority: val.priority || 'عادي',
+                            timestamp: Number(val.timestamp || val.createdAt || Date.now())
+                        });
+                    }
+                });
+            };
+
+            if (data[PRIMARY_NODE]) processBucket(data[PRIMARY_NODE], PRIMARY_NODE);
+            if (data['pharmacy_shortages']) processBucket(data['pharmacy_shortages'], 'pharmacy_shortages');
+
+            // دعم العناصر المخزنة في الجذر مباشرة إن وجدت
+            Object.keys(data).forEach(key => {
+                if (key !== PRIMARY_NODE && key !== 'pharmacy_shortages') {
+                    const val = data[key];
+                    if (val && typeof val === 'object' && (val.name || val.itemName)) {
+                        list.push({
+                            id: key,
+                            path: '',
+                            name: String(val.name || val.itemName || '').trim(),
+                            qty: parseInt(val.qty || val.quantity || 1) || 1,
+                            itemType: val.itemType || 'عادي',
+                            branchName: val.branchName || '',
+                            phone: val.phone || '',
+                            notes: val.notes || '',
+                            status: val.status || 'تحت الطلب',
+                            priority: val.priority || 'عادي',
+                            timestamp: Number(val.timestamp || val.createdAt || Date.now())
+                        });
+                    }
+                }
+            });
+
+            return list;
+        }
+
+        async function fetchAllFromFirebase(showManualToast = false) {
+            if (isFetching) return;
+            isFetching = true;
+            const refreshIcon = document.getElementById('refreshIcon');
+            if (refreshIcon) refreshIcon.classList.add('fa-spin');
+
+            try {
+                const res = await fetch(`${FIREBASE_DB_URL}/.json?t=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                const remoteItems = parseRootSnapshot(data);
+                const localUnsynced = loadLocalCache().filter(i => i.path === 'local');
+                allItems = [...localUnsynced, ...remoteItems];
+                saveLocalCache(allItems);
+                updateConnectionBadge(true, 'متصل بالسحابة');
+                refreshUI();
+                if (showManualToast) showToast('تم تحديث البيانات من السحابة بنجاح', 'success');
+            } catch (err) {
+                console.warn("REST fetch failed:", err);
+                const cached = loadLocalCache();
+                if (cached.length > 0 && allItems.length === 0) allItems = cached;
+                updateConnectionBadge(false, 'وضع محلي آمن');
+                refreshUI();
+                if (showManualToast) showToast('تعذر الاتصال بالسحابة، يتم عرض النسخة المحلية', 'warning');
+            } finally {
+                isFetching = false;
+                if (refreshIcon) refreshIcon.classList.remove('fa-spin');
+            }
+        }
+
+        async function syncLocalToCloud() {
+            const unsynced = allItems.filter(i => i.path === 'local');
+            if (unsynced.length === 0) {
+                showToast('جميع الأصناف متزامنة بالفعل مع السحابة', 'info');
+                return;
+            }
+            let syncedCount = 0;
+            for (const item of unsynced) {
+                try {
+                    const payload = { ...item };
+                    delete payload.id;
+                    delete payload.path;
+                    const res = await fetch(`${FIREBASE_DB_URL}/${PRIMARY_NODE}.json`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (res.ok) {
+                        const result = await res.json();
+                        item.id = result.name;
+                        item.path = PRIMARY_NODE;
+                        syncedCount++;
+                    }
+                } catch {}
+            }
+            saveLocalCache(allItems);
+            refreshUI();
+            if (syncedCount > 0) showToast(`تم رفع ومزامنة (${syncedCount}) صنف إلى السحابة`, 'success');
+            else showToast('فشلت المزامنة، تحقق من اتصال الإنترنت', 'error');
+        }
+
+        // ==========================================
+        // 4. تحديث الواجهة والإحصائيات والجدول
+        // ==========================================
+        function refreshUI() {
+            const total = allItems.length;
+            const pendingItems = allItems.filter(i => i.status === 'تحت الطلب');
+            const ordered = allItems.filter(i => i.status === 'تم الطلب').length;
+            const completed = allItems.filter(i => i.status === 'تم الانهاء').length;
+
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statPending').textContent = pendingItems.length;
+            document.getElementById('statOrdered').textContent = ordered;
+            document.getElementById('statCompleted').textContent = completed;
+
+            // تحديث زر مزامنة السحابة
+            const unsyncedCount = allItems.filter(i => i.path === 'local').length;
+            const syncBtn = document.getElementById('syncCloudBtn');
+            if (unsyncedCount > 0) {
+                syncBtn.classList.remove('hidden');
+                syncBtn.querySelector('span').textContent = `مزامنة السحابة (${unsyncedCount})`;
+            } else {
+                syncBtn.classList.add('hidden');
+            }
+
+            // تحديث التذكير النشط للأصناف تحت الطلب
+            const bellCount = document.getElementById('reminderBellCount');
+            const bellIcon = document.getElementById('reminderBellIcon');
+            const remBar = document.getElementById('activeReminderBar');
+            const remText = document.getElementById('activeReminderText');
+
+            bellCount.textContent = pendingItems.length;
+            if (pendingItems.length > 0) {
+                bellIcon.classList.add('animate-bounce');
+                remBar.classList.remove('hidden');
+                const urgentCount = pendingItems.filter(i => i.priority === 'مستعجل').length;
+                remText.textContent = `تنبيه: يوجد (${pendingItems.length}) صنف "تحت الطلب" لم يتم طلبها بعد` + (urgentCount > 0 ? ` — منها (${urgentCount}) 🔥 مستعجل!` : '');
+            } else {
+                bellIcon.classList.remove('animate-bounce');
+                remBar.classList.add('hidden');
+            }
+
+            // تحديث قوائم الإكمال التلقائي
+            const nameSet = new Set(allItems.map(i => i.name).filter(Boolean));
+            const branchSet = new Set(allItems.map(i => i.branchName).filter(Boolean));
+            document.getElementById('itemNamesList').innerHTML = [...nameSet].map(n => `<option value="${escapeHtml(n)}">`).join('');
+            document.getElementById('branchNamesList').innerHTML = [...branchSet].map(b => `<option value="${escapeHtml(b)}">`).join('');
+
+            renderTable();
+        }
+
+        function getFilteredAndSortedItems() {
+            const globalQ = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+            const typeFilter = document.getElementById('typeFilter').value;
+
+            const fName = (document.getElementById('col-filter-name').value || '').trim().toLowerCase();
+            const fQty = (document.getElementById('col-filter-qty').value || '').trim().toLowerCase();
+            const fBranch = (document.getElementById('col-filter-branch').value || '').trim().toLowerCase();
+            const fPhone = (document.getElementById('col-filter-phone').value || '').trim().toLowerCase();
+            const fNotes = (document.getElementById('col-filter-notes').value || '').trim().toLowerCase();
+            const fStatus = document.getElementById('col-filter-status').value;
+            const fDate = (document.getElementById('col-filter-date').value || '').trim().toLowerCase();
+
+            const filtered = allItems.filter(item => {
+                if (currentStatusFilter !== 'all' && item.status !== currentStatusFilter) return false;
+                if (typeFilter !== 'all' && item.itemType !== typeFilter) return false;
+
+                const typeLabel = item.itemType === 'من فرع' ? `من فرع ${item.branchName || ''}` : 'عادي';
+                const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString('ar-EG', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+
+                if (globalQ) {
+                    const hay = `${item.name} ${typeLabel} ${item.phone} ${item.notes} ${item.status}`.toLowerCase();
+                    if (!hay.includes(globalQ)) return false;
+                }
+                if (fName && !(item.name || '').toLowerCase().includes(fName)) return false;
+                if (fQty && !String(item.qty || '').includes(fQty)) return false;
+                if (fBranch && !typeLabel.toLowerCase().includes(fBranch)) return false;
+                if (fPhone && !(item.phone || '').toLowerCase().includes(fPhone)) return false;
+                if (fNotes && !(item.notes || '').toLowerCase().includes(fNotes)) return false;
+                if (fStatus && item.status !== fStatus) return false;
+                if (fDate && !dateStr.toLowerCase().includes(fDate)) return false;
+
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                let va = a[currentSortCol];
+                let vb = b[currentSortCol];
+                if (currentSortCol === 'qty' || currentSortCol === 'timestamp') {
+                    va = Number(va || 0);
+                    vb = Number(vb || 0);
+                    return currentSortDir === 'asc' ? va - vb : vb - va;
+                }
+                va = String(va || '').toLowerCase();
+                vb = String(vb || '').toLowerCase();
+                if (va < vb) return currentSortDir === 'asc' ? -1 : 1;
+                if (va > vb) return currentSortDir === 'asc' ? 1 : -1;
+                return 0;
+            });
+
+            return filtered;
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('shortagesTableBody');
+            const items = getFilteredAndSortedItems();
+
+            // تحديث أيقونات الترتيب
+            ['name', 'qty', 'itemType', 'phone', 'notes', 'status', 'timestamp'].forEach(col => {
+                const icon = document.getElementById(`sort-icon-${col}`);
+                if (!icon) return;
+                if (col === currentSortCol) {
+                    icon.className = currentSortDir === 'asc' ? 'fa-solid fa-sort-up text-teal-400' : 'fa-solid fa-sort-down text-teal-400';
+                } else {
+                    icon.className = 'fa-solid fa-sort text-slate-400';
+                }
+            });
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-12 text-center text-slate-400">
+                            <i class="fa-solid fa-inbox text-4xl text-slate-300 mb-2 block"></i>
+                            <p class="font-bold text-slate-600">لا توجد أصناف مطابقة للعرض</p>
+                            <p class="text-xs mt-1">انسخ اسم الصنف ثم اضغط <kbd class="px-1.5 py-0.5 bg-slate-100 border rounded">F9</kbd> لإضافة صنف جديد</p>
+                        </td>
+                    </tr>`;
+                updateBulkBar();
+                return;
+            }
+
+            tbody.innerHTML = items.map(item => {
+                const isSelected = selectedIds.has(item.id);
+                const isUrgent = item.priority === 'مستعجل' && item.status !== 'تم الانهاء';
+                const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString('ar-EG', {
+                    month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+                }) : '-';
+
+                let statusColor = 'bg-amber-50 text-amber-800 border-amber-300';
+                if (item.status === 'تم الطلب') statusColor = 'bg-blue-50 text-blue-800 border-blue-300';
+                if (item.status === 'تم الانهاء') statusColor = 'bg-emerald-50 text-emerald-800 border-emerald-300';
+
+                const rowBg = isUrgent ? 'bg-rose-50/40 hover:bg-rose-50/70' : (item.status === 'تم الانهاء' ? 'bg-slate-50 opacity-80' : 'hover:bg-teal-50/30');
+                const safeNameJs = escapeHtml(item.name).replace(/'/g, "\\'");
+                const safePhoneJs = escapeHtml(item.phone || '').replace(/'/g, "\\'");
+
+                const waMsg = encodeURIComponent(`مرحباً، نبلغكم من فرع ولاء بتوفر طلبكم: ${item.name} (الكمية: ${item.qty}). نسعد بخدمتكم دائماً.`);
+                const cleanWaPhone = normalizeEgyptianPhone(item.phone);
+                const waLink = cleanWaPhone ? `https://wa.me/2${cleanWaPhone}?text=${waMsg}` : '';
+
+                return `
+                <tr class="${rowBg} transition-colors">
+                    <td class="py-2.5 px-3 text-center border-l border-slate-100">
+                        <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleRowSelect('${escapeHtml(item.id)}', this.checked)" class="w-4 h-4 rounded accent-teal-600 cursor-pointer">
+                    </td>
+                    <td class="py-2.5 px-4 border-l border-slate-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-extrabold text-slate-900 ${item.status === 'تم الانهاء' ? 'line-through text-slate-500' : ''}">${escapeHtml(item.name)}</span>
+                                ${isUrgent ? '<span class="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">🔥 مستعجل</span>' : ''}
+                                ${item.path === 'local' ? '<span class="bg-amber-200 text-amber-900 text-[10px] font-bold px-1.5 py-0.5 rounded">محلي</span>' : ''}
+                            </div>
+                            <button onclick="copyTextToClipboard('${safeNameJs}', 'اسم الصنف')" title="نسخ اسم الصنف" class="text-slate-400 hover:text-teal-600 p-1 rounded shrink-0">
+                                <i class="fa-regular fa-copy"></i>
+                            </button>
+                        </div>
+                    </td>
+                    <td class="py-2.5 px-3 text-center border-l border-slate-100">
+                        <span class="inline-flex items-center justify-center min-w-[28px] px-2 py-0.5 rounded-lg text-xs font-black bg-slate-100 border border-slate-200 text-slate-900">${item.qty || 1}</span>
+                    </td>
+                    <td class="py-2.5 px-3 border-l border-slate-100 text-xs">
+                        ${item.itemType === 'من فرع'
+                            ? `<span class="inline-flex items-center gap-1 bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-1 rounded-lg font-bold"><i class="fa-solid fa-store text-[10px]"></i> ${escapeHtml(item.branchName || 'فرع')}</span>`
+                            : `<span class="text-slate-500 font-semibold">📦 عادي</span>`}
+                    </td>
+                    <td class="py-2.5 px-3 border-l border-slate-100 text-xs">
+                        ${item.phone ? `
+                            <div class="flex items-center justify-between gap-1">
+                                <span dir="ltr" class="font-bold text-slate-800">${escapeHtml(item.phone)}</span>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="copyTextToClipboard('${safePhoneJs}', 'رقم الهاتف')" title="نسخ الرقم" class="text-slate-400 hover:text-teal-600 p-0.5"><i class="fa-regular fa-copy"></i></button>
+                                    ${waLink ? `<a href="${waLink}" target="_blank" title="إرسال رسالة واتساب للعميل" class="text-emerald-600 hover:text-emerald-700 p-0.5"><i class="fa-brands fa-whatsapp text-sm"></i></a>` : ''}
+                                </div>
+                            </div>
+                        ` : '<span class="text-slate-400">-</span>'}
+                    </td>
+                    <td class="py-2.5 px-3 border-l border-slate-100 text-xs text-slate-600 max-w-[200px] truncate" title="${escapeHtml(item.notes || '')}">
+                        ${escapeHtml(item.notes || '-')}
+                    </td>
+                    <td class="py-2.5 px-3 border-l border-slate-100">
+                        <select onchange="updateItemStatus('${escapeHtml(item.id)}', this.value)" class="w-full px-2 py-1 rounded-lg text-xs font-extrabold border cursor-pointer focus:outline-none ${statusColor}">
+                            <option value="تحت الطلب" ${item.status === 'تحت الطلب' ? 'selected' : ''}>🟡 تحت الطلب</option>
+                            <option value="تم الطلب" ${item.status === 'تم الطلب' ? 'selected' : ''}>🔵 تم الطلب</option>
+                            <option value="تم الانهاء" ${item.status === 'تم الانهاء' ? 'selected' : ''}>🟢 تم الإنهاء</option>
+                        </select>
+                    </td>
+                    <td class="py-2.5 px-3 border-l border-slate-100 text-[11px] text-slate-500 whitespace-nowrap">${dateStr}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openEditModal('${escapeHtml(item.id)}')" title="تعديل" class="p-1.5 text-slate-500 hover:text-teal-600 hover:bg-teal-50 rounded-lg"><i class="fa-solid fa-pen-to-square"></i></button>
+                            <button onclick="promptDeleteItem('${escapeHtml(item.id)}')" title="حذف" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+
+            updateBulkBar();
+        }
+
+        function toggleSort(col) {
+            if (currentSortCol === col) {
+                currentSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                currentSortCol = col;
+                currentSortDir = col === 'timestamp' ? 'desc' : 'asc';
+            }
+            renderTable();
+        }
+
+        function clearColumnFilters() {
+            ['name', 'qty', 'branch', 'phone', 'notes', 'date'].forEach(id => {
+                const el = document.getElementById(`col-filter-${id}`);
+                if (el) el.value = '';
+            });
+            document.getElementById('col-filter-status').value = '';
+            renderTable();
+        }
+
+        function setStatusFilter(status) {
+            currentStatusFilter = status;
+            document.querySelectorAll('.status-filter-btn').forEach(btn => {
+                btn.className = "status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap";
+            });
+            const activeBtn = document.getElementById(`btn-filter-${status}`);
+            if (activeBtn) {
+                activeBtn.className = "status-filter-btn px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white transition whitespace-nowrap";
+            }
+            renderTable();
+        }
+
+        // ==========================================
+        // 5. التحديد الجماعي
+        // ==========================================
+        function toggleRowSelect(id, checked) {
+            if (checked) selectedIds.add(id);
+            else selectedIds.delete(id);
+            updateBulkBar();
+        }
+
+        function toggleSelectAll(checked) {
+            const visible = getFilteredAndSortedItems();
+            visible.forEach(item => {
+                if (checked) selectedIds.add(item.id);
+                else selectedIds.delete(item.id);
+            });
+            renderTable();
+        }
+
+        function updateBulkBar() {
+            const bar = document.getElementById('bulkActionBar');
+            const countEl = document.getElementById('selectedCount');
+            countEl.textContent = selectedIds.size;
+            if (selectedIds.size > 0) bar.classList.remove('hidden');
+            else bar.classList.add('hidden');
+        }
+
+        async function bulkUpdateStatus(newStatus) {
+            const ids = [...selectedIds];
+            for (const id of ids) {
+                await updateItemStatus(id, newStatus, true);
+            }
+            selectedIds.clear();
+            document.getElementById('selectAllCheckbox').checked = false;
+            refreshUI();
+            showToast(`تم تحديث حالة (${ids.length}) صنف إلى "${newStatus}"`, 'success');
+        }
+
+        function bulkDeleteSelected() {
+            const ids = [...selectedIds];
+            if (ids.length === 0) return;
+            openConfirmModal(`هل أنت متأكد من حذف (${ids.length}) صنف محدد نهائياً؟`, async () => {
+                for (const id of ids) {
+                    await deleteItemById(id, true);
+                }
+                selectedIds.clear();
+                document.getElementById('selectAllCheckbox').checked = false;
+                refreshUI();
+                showToast(`تم حذف (${ids.length}) صنف بنجاح`, 'success');
+            });
+        }
+
+        // ==========================================
+        // 6. الإضافة والتعديل والحذف وكشف التكرار (F9)
+        // ==========================================
+        function toggleBranchField() {
+            const type = document.getElementById('inputItemType').value;
+            const wrapper = document.getElementById('branchNameWrapper');
+            const input = document.getElementById('inputBranchName');
+            if (type === 'من فرع') {
+                wrapper.classList.remove('hidden');
+                input.required = true;
+            } else {
+                wrapper.classList.add('hidden');
+                input.required = false;
+                input.value = '';
+            }
+        }
+
+        async function openAddModal(tryAutoPaste = false) {
+            document.getElementById('itemForm').reset();
+            document.getElementById('editItemId').value = '';
+            document.getElementById('editItemPath').value = '';
+            document.getElementById('modalHeading').textContent = 'إضافة صنف لكشكول النواقص';
+            document.getElementById('inputQty').value = 1;
+            document.getElementById('inputStatus').value = 'تحت الطلب';
+            document.getElementById('inputPriority').value = 'عادي';
+            document.getElementById('inputItemType').value = 'عادي';
+            document.getElementById('duplicateAlert').classList.add('hidden');
+            duplicateMatchItem = null;
+            toggleBranchField();
+
+            const modal = document.getElementById('itemModal');
+            modal.classList.remove('hidden');
+
+            const hint = document.getElementById('clipboardStatusText');
+            if (tryAutoPaste && navigator.clipboard && navigator.clipboard.readText) {
+                try {
+                    const clip = await navigator.clipboard.readText();
+                    if (clip && clip.trim()) {
+                        document.getElementById('inputName').value = clip.trim();
+                        hint.textContent = '✅ تم جلب اسم الصنف من الحافظة تلقائياً';
+                        checkDuplicateName(clip.trim());
+                        setTimeout(() => {
+                            const qtyEl = document.getElementById('inputQty');
+                            qtyEl.focus();
+                            qtyEl.select();
+                        }, 60);
+                        return;
+                    }
+                } catch {}
+            }
+            hint.textContent = 'اكتب اسم الصنف أو اضغط لصق من الحافظة';
+            setTimeout(() => document.getElementById('inputName').focus(), 60);
+        }
+
+        function openEditModal(id) {
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('editItemId').value = item.id;
+            document.getElementById('editItemPath').value = item.path || PRIMARY_NODE;
+            document.getElementById('modalHeading').textContent = 'تعديل بيانات الصنف';
+            document.getElementById('clipboardStatusText').textContent = 'تعديل السجل المحفوظ';
+            document.getElementById('inputName').value = item.name || '';
+            document.getElementById('inputQty').value = item.qty || 1;
+            document.getElementById('inputItemType').value = item.itemType || 'عادي';
+            document.getElementById('inputBranchName').value = item.branchName || '';
+            document.getElementById('inputPhone').value = item.phone || '';
+            document.getElementById('inputStatus').value = item.status || 'تحت الطلب';
+            document.getElementById('inputPriority').value = item.priority || 'عادي';
+            document.getElementById('inputNotes').value = item.notes || '';
+            document.getElementById('duplicateAlert').classList.add('hidden');
+            duplicateMatchItem = null;
+            toggleBranchField();
+            document.getElementById('itemModal').classList.remove('hidden');
+        }
+
+        function closeItemModal() {
+            document.getElementById('itemModal').classList.add('hidden');
+        }
+
+        async function manualPasteClipboard() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text && text.trim()) {
+                    document.getElementById('inputName').value = text.trim();
+                    checkDuplicateName(text.trim());
+                    showToast('تم لصق النص من الحافظة', 'success');
+                } else {
+                    showToast('الحافظة فارغة', 'warning');
+                }
+            } catch {
+                showToast('استخدم Ctrl+V للصق اليدوي', 'warning');
+            }
+        }
+
+        function checkDuplicateName(val) {
+            const editId = document.getElementById('editItemId').value;
+            const alertBox = document.getElementById('duplicateAlert');
+            if (editId || !val || val.trim().length < 2) {
+                alertBox.classList.add('hidden');
+                duplicateMatchItem = null;
+                return;
+            }
+            const norm = val.trim().toLowerCase();
+            const match = allItems.find(i => i.status !== 'تم الانهاء' && (i.name || '').trim().toLowerCase() === norm);
+            if (match) {
+                duplicateMatchItem = match;
+                document.getElementById('dupExistingQty').textContent = match.qty || 1;
+                alertBox.classList.remove('hidden');
+            } else {
+                duplicateMatchItem = null;
+                alertBox.classList.add('hidden');
+            }
+        }
+
+        async function mergeWithExistingItem() {
+            if (!duplicateMatchItem) return;
+            const addQty = parseInt(document.getElementById('inputQty').value) || 1;
+            const newQty = (duplicateMatchItem.qty || 1) + addQty;
+            duplicateMatchItem.qty = newQty;
+            duplicateMatchItem.timestamp = Date.now();
+            await persistItemUpdate(duplicateMatchItem);
+            closeItemModal();
+            refreshUI();
+            showToast(`تم دمج الكمية! الإجمالي الجديد: ${newQty}`, 'success');
+        }
+
+        async function saveItemForm(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editItemId').value;
+            const payload = {
+                name: document.getElementById('inputName').value.trim(),
+                qty: parseInt(document.getElementById('inputQty').value) || 1,
+                itemType: document.getElementById('inputItemType').value,
+                branchName: document.getElementById('inputItemType').value === 'من فرع' ? document.getElementById('inputBranchName').value.trim() : '',
+                phone: document.getElementById('inputPhone').value.trim(),
+                status: document.getElementById('inputStatus').value,
+                priority: document.getElementById('inputPriority').value,
+                notes: document.getElementById('inputNotes').value.trim(),
+                timestamp: Date.now()
+            };
+
+            if (editId) {
+                const existing = allItems.find(i => i.id === editId);
+                if (existing) {
+                    Object.assign(existing, payload);
+                    await persistItemUpdate(existing);
+                    showToast('تم تحديث بيانات الصنف بنجاح', 'success');
+                }
+            } else {
+                try {
+                    const res = await fetch(`${FIREBASE_DB_URL}/${PRIMARY_NODE}.json`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                    const json = await res.json();
+                    allItems.unshift({ id: json.name, path: PRIMARY_NODE, ...payload });
+                    updateConnectionBadge(true, 'متصل بالسحابة');
+                    showToast(`تمت إضافة "${payload.name}" بنجاح`, 'success');
+                } catch {
+                    const localId = 'loc_' + Date.now();
+                    allItems.unshift({ id: localId, path: 'local', ...payload });
+                    updateConnectionBadge(false, 'وضع محلي آمن');
+                    showToast('تم الحفظ محلياً وسيتم رفعه عند عودة الاتصال', 'warning');
+                }
+            }
+            saveLocalCache(allItems);
+            closeItemModal();
+            refreshUI();
+        }
+
+        async function persistItemUpdate(item) {
+            if (item.path === 'local') {
+                saveLocalCache(allItems);
+                return;
+            }
+            const targetPath = item.path ? `${item.path}/${item.id}` : `${item.id}`;
+            const payload = { ...item };
+            delete payload.id;
+            delete payload.path;
+            try {
+                await fetch(`${FIREBASE_DB_URL}/${targetPath}.json`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+            } catch {}
+            saveLocalCache(allItems);
+        }
+
+        async function updateItemStatus(id, newStatus, silent = false) {
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+            item.status = newStatus;
+            item.timestamp = Date.now();
+            await persistItemUpdate(item);
+            if (!silent) {
+                refreshUI();
+                showToast(`تم تغيير الحالة إلى: ${newStatus}`, 'success');
+            }
+        }
+
+        function promptDeleteItem(id) {
+            const item = allItems.find(i => i.id === id);
+            if (!item) return;
+            openConfirmModal(`هل أنت متأكد من حذف الصنف "${item.name}" نهائياً؟`, async () => {
+                await deleteItemById(id, false);
+            });
+        }
+
+        async function deleteItemById(id, silent = false) {
+            const idx = allItems.findIndex(i => i.id === id);
+            if (idx === -1) return;
+            const item = allItems[idx];
+            if (item.path !== 'local') {
+                const targetPath = item.path ? `${item.path}/${item.id}` : `${item.id}`;
+                try {
+                    await fetch(`${FIREBASE_DB_URL}/${targetPath}.json`, { method: 'DELETE' });
+                } catch {}
+            }
+            allItems.splice(idx, 1);
+            saveLocalCache(allItems);
+            if (!silent) {
+                refreshUI();
+                showToast('تم حذف الصنف نهائياً', 'success');
+            }
+        }
+
+        function openConfirmModal(msg, onConfirm) {
+            document.getElementById('confirmMessage').textContent = msg;
+            pendingConfirmAction = onConfirm;
+            document.getElementById('confirmModal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirmModal').classList.add('hidden');
+            pendingConfirmAction = null;
+        }
+
+        document.getElementById('confirmProceedBtn').addEventListener('click', async () => {
+            if (pendingConfirmAction) await pendingConfirmAction();
+            closeConfirmModal();
+        });
+
+        // ==========================================
+        // 7. نافذة التذكير النشط للأصناف "تحت الطلب"
+        // ==========================================
+        function openReminderModal() {
+            const pending = allItems
+                .filter(i => i.status === 'تحت الطلب')
+                .sort((a, b) => (b.priority === 'مستعجل' ? 1 : 0) - (a.priority === 'مستعجل' ? 1 : 0));
+            const listEl = document.getElementById('reminderModalList');
+
+            if (pending.length === 0) {
+                listEl.innerHTML = `<div class="py-10 text-center text-emerald-700 font-extrabold text-sm">
+                    <i class="fa-solid fa-circle-check text-3xl mb-2 block"></i>
+                    ممتاز! لا توجد أي أصناف معلقة في حالة "تحت الطلب".
+                </div>`;
+            } else {
+                listEl.innerHTML = pending.map(item => `
+                    <div class="bg-white p-3.5 rounded-2xl border ${item.priority === 'مستعجل' ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200'} flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-extrabold text-slate-900 text-sm">${escapeHtml(item.name)}</span>
+                                ${item.priority === 'مستعجل' ? '<span class="bg-rose-600 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full">🔥 مستعجل</span>' : ''}
+                            </div>
+                            <p class="text-xs text-slate-500 font-bold mt-0.5">الكمية: <span class="text-slate-900">${item.qty}</span> • ${item.itemType === 'من فرع' ? `من فرع: ${escapeHtml(item.branchName)}` : 'طلب عادي'}</p>
+                        </div>
+                        <button onclick="markReminderItemOrdered('${escapeHtml(item.id)}')" class="bg-blue-600 hover:bg-blue-700 text-white font-extrabold px-3.5 py-1.5 rounded-xl text-xs transition shadow">
+                            <i class="fa-solid fa-check ml-1"></i> تم الطلب الآن
+                        </button>
+                    </div>
+                `).join('');
+            }
+            document.getElementById('reminderModal').classList.remove('hidden');
+        }
+
+        function closeReminderModal() {
+            document.getElementById('reminderModal').classList.add('hidden');
+        }
+
+        async function markReminderItemOrdered(id) {
+            await updateItemStatus(id, 'تم الطلب', false);
+            openReminderModal();
+        }
+
+        async function markAllPendingAsOrdered() {
+            const pending = allItems.filter(i => i.status === 'تحت الطلب');
+            for (const item of pending) {
+                await updateItemStatus(item.id, 'تم الطلب', true);
+            }
+            refreshUI();
+            closeReminderModal();
+            showToast(`تم تحويل (${pending.length}) صنف إلى "تم الطلب"`, 'success');
+        }
+
+        // ==========================================
+        // 8. النسخ، واتساب، وتصدير Excel و PDF
+        // ==========================================
+        function copyAllVisibleList() {
+            const items = getFilteredAndSortedItems();
+            if (items.length === 0) {
+                showToast('لا توجد أصناف لنسخها', 'warning');
+                return;
+            }
+            const text = items.map((i, idx) => `${idx + 1}- ${i.name} (عدد: ${i.qty})`).join('\n');
+            copyTextToClipboard(text, `قائمة (${items.length}) صنف`);
+        }
+
+        function sendWhatsAppReport() {
+            const items = getFilteredAndSortedItems();
+            if (items.length === 0) {
+                showToast('لا توجد أصناف لإرسالها', 'warning');
+                return;
+            }
+            const lines = items.map((i, idx) => `${idx + 1}. ${i.name} - الكمية: ${i.qty}${i.itemType === 'من فرع' ? ` (من فرع ${i.branchName})` : ''}`);
+            const msg = `📋 *كشكول نواقص فرع ولاء*\nالتاريخ: ${new Date().toLocaleDateString('ar-EG')}\n\n${lines.join('\n')}`;
+            window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        function openExportModal(format) {
+            exportFormat = format;
+            document.getElementById('exportModalTitle').textContent = format === 'excel' ? 'تصدير Excel — كشكول نواقص فرع ولاء' : 'تصدير PDF — كشكول نواقص فرع ولاء';
+            document.getElementById('exportModal').classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            document.getElementById('exportModal').classList.add('hidden');
+        }
+
+        function executeSelectedExport() {
+            const cols = [...document.querySelectorAll('.export-col-cb:checked')].map(cb => cb.value);
+            if (cols.length === 0) {
+                showToast('اختر عموداً واحداً على الأقل للتصدير', 'warning');
+                return;
+            }
+            const items = getFilteredAndSortedItems();
+            if (items.length === 0) {
+                showToast('لا توجد بيانات لتصديرها', 'warning');
+                return;
+            }
+
+            const headerLabels = {
+                name: 'اسم الصنف',
+                qty: 'الكمية',
+                itemType: 'النوع / الفرع',
+                status: 'حالة الطلب',
+                phone: 'هاتف العميل',
+                notes: 'ملاحظات',
+                dateStr: 'التاريخ والوقت'
+            };
+
+            const rows = items.map(item => {
+                const obj = {};
+                cols.forEach(c => {
+                    if (c === 'itemType') obj[headerLabels[c]] = item.itemType === 'من فرع' ? `من فرع ${item.branchName || ''}` : 'عادي';
+                    else if (c === 'dateStr') obj[headerLabels[c]] = item.timestamp ? new Date(item.timestamp).toLocaleString('ar-EG') : '';
+                    else obj[headerLabels[c]] = item[c] || '';
+                });
+                return obj;
+            });
+
+            closeExportModal();
+
+            if (exportFormat === 'excel') {
+                const ws = XLSX.utils.json_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'نواقص فرع ولاء');
+                XLSX.writeFile(wb, `نواقص_فرع_ولاء_${new Date().toISOString().slice(0, 10)}.xlsx`);
+                showToast('تم تصدير ملف Excel بنجاح', 'success');
+            } else {
+                // تصدير PDF عالي الدقة باستخدام الطباعة المدمجة @media print
+                const printContainer = document.getElementById('printAreaContainer');
+                const ths = cols.map(c => `<th style="border:1px solid #334155;padding:8px;background:#1e293b;color:#fff;font-size:12px;">${headerLabels[c]}</th>`).join('');
+                const trs = rows.map((r, i) => `
+                    <tr style="background:${i % 2 === 0 ? '#fff' : '#f8fafc'};">
+                        ${cols.map(c => `<td style="border:1px solid #cbd5e1;padding:7px;font-size:12px;color:#0f172a;">${escapeHtml(r[headerLabels[c]])}</td>`).join('')}
+                    </tr>`).join('');
+                printContainer.innerHTML = `
+                    <div dir="rtl" style="font-family:'Cairo',sans-serif;">
+                        <h2 style="text-align:center;margin:0 0 6px;font-size:20px;font-weight:900;color:#0f172a;">كشكول نواقص فرع ولاء</h2>
+                        <p style="text-align:center;margin:0 0 14px;font-size:12px;color:#475569;">تاريخ التقرير: ${new Date().toLocaleString('ar-EG')} — إجمالي الأصناف: ${rows.length}</p>
+                        <table style="width:100%;border-collapse:collapse;text-align:right;">
+                            <thead><tr>${ths}</tr></thead>
+                            <tbody>${trs}</tbody>
+                        </table>
+                    </div>`;
+                printContainer.classList.remove('hidden');
+                setTimeout(() => {
+                    window.print();
+                    printContainer.classList.add('hidden');
+                }, 150);
+            }
+        }
+
+        // ==========================================
+        // 9. معالج وتحليل شيت المشتريات الذكي
+        // ==========================================
+        const EXCLUDED_SHEET_COLS = [
+            'item type', 'price', 'saels rate in last 30 days', 'sales rate in last 30 days',
+            'sales qty', 'return qty', 'net sales qty', 'total sales', 'total discount',
+            'net sales', 'item origin', 'item group'
+        ];
+
+        function openSheetAnalyzerModal() {
+            document.getElementById('sheetAnalyzerModal').classList.remove('hidden');
+        }
+
+        function closeSheetAnalyzerModal() {
+            document.getElementById('sheetAnalyzerModal').classList.add('hidden');
+        }
+
+        function parseDrugDetails(rawName) {
+            let clean = String(rawName || '').trim();
+            const hasSpecialT = /\[t\]/i.test(clean);
+            clean = clean.replace(/\[t\]/gi, '').replace(/\s+/g, ' ').trim();
+
+            const concRegex = /\b\d+(?:\.\d+)?\s*(?:mg|gm|g|ml|mcg|iu|%|tab|cap)?\b/i;
+            const formRegex = /\b(tap|tab|tabs|cap|caps|syrup|syr|amp|amps|vial|cream|crm|gel|oint|drops|drop|susp|sachet|sach|supp|spray|lotion|solution|sol|inj|powder)\b/i;
+
+            let form = '';
+            const formMatch = clean.match(formRegex);
+            if (formMatch) form = formMatch[1];
+
+            let concentration = '';
+            const concMatch = clean.match(/\b\d+(?:\.\d+)?\s*(?:mg|gm|g|ml|mcg|iu|%)/i);
+            if (concMatch) concentration = concMatch[0].replace(/\s+/g, '');
+
+            let pureName = clean;
+            if (concMatch) pureName = pureName.replace(concMatch[0], '');
+            if (formMatch) pureName = pureName.replace(formMatch[0], '');
+            pureName = pureName.replace(/\s+/g, ' ').trim();
+
+            return {
+                pureName: pureName || clean,
+                concentration,
+                form,
+                hasSpecialT
+            };
+        }
+
+        function handlePurchaseSheetUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('uploadedSheetFileName').textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rawRows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                    if (!rawRows || rawRows.length === 0) {
+                        showToast('الملف فارغ أو غير قابل للقراءة', 'warning');
+                        return;
+                    }
+
+                    const origCols = Object.keys(rawRows[0]);
+                    const findCol = (patterns) => origCols.find(c => patterns.some(p => c.toLowerCase().includes(p)));
+                    const suggestCol = findCol(['suggest purchase', 'suggest']);
+                    const nameCol = findCol(['item name', 'name', 'product', 'اسم']);
+                    const balCol = findCol(['balance', 'qty', 'stock', 'رصيد']);
+                    const rateCol = findCol(['rate', 'avg', 'معدل']);
+
+                    const keptOrigCols = origCols.filter(c => !EXCLUDED_SHEET_COLS.includes(c.trim().toLowerCase()));
+                    const matchedKoshkIds = new Set();
+
+                    const processed = [];
+                    rawRows.forEach(row => {
+                        if (suggestCol) {
+                            const sVal = String(row[suggestCol] ?? '').trim();
+                            if (!sVal.includes('-')) return;
+                        }
+                        const rawItemName = nameCol ? String(row[nameCol] || '') : '';
+                        const details = parseDrugDetails(rawItemName);
+                        const balNum = balCol ? parseFloat(String(row[balCol]).replace(/[^\d.-]/g, '')) : 0;
+                        const rateNum = rateCol ? parseFloat(String(row[rateCol]).replace(/[^\d.-]/g, '')) : 0;
+
+                        // مطابقة مع كشكول النواقص
+                        const lowPure = details.pureName.toLowerCase();
+                        const lowRaw = rawItemName.toLowerCase();
+                        const kMatch = allItems.find(k => {
+                            if (k.status === 'تم الانهاء') return false;
+                            const kn = (k.name || '').toLowerCase().trim();
+                            return kn && (lowRaw.includes(kn) || kn.includes(lowPure) || lowPure.includes(kn));
+                        });
+
+                        let koshkStatus = '';
+                        let koshkQty = '';
+                        if (kMatch) {
+                            matchedKoshkIds.add(kMatch.id);
+                            koshkStatus = kMatch.priority === 'مستعجل' ? '🔥 هام جداً - عميل منتظر' : '⭐ مطلوب بالكشكول';
+                            koshkQty = kMatch.qty || 1;
+                        }
+
+                        const out = {
+                            _isZero: (isNaN(balNum) ? 0 : balNum) === 0,
+                            _rate: isNaN(rateNum) ? 0 : rateNum,
+                            _isSpecialT: details.hasSpecialT,
+                            _inKoshk: !!kMatch,
+                            _addedFromKoshk: false
+                        };
+
+                        out['الاسم الصافي'] = details.pureName;
+                        out['التركيز'] = details.concentration;
+                        out['النوع'] = details.form;
+                        out['المخزن'] = details.hasSpecialT ? 'مخزن خاص [t]' : 'عادي';
+                        out['حالة الكشكول'] = koshkStatus;
+                        out['كمية الكشكول'] = koshkQty;
+
+                        keptOrigCols.forEach(c => { out[c] = row[c]; });
+                        processed.push(out);
+                    });
+
+                    // إضافة الأصناف الموجودة في كشكول النواقص وغير الموجودة في الشيت
+                    let addedCount = 0;
+                    allItems.forEach(k => {
+                        if (k.status === 'تم الانهاء') return;
+                        if (!matchedKoshkIds.has(k.id)) {
+                            const details = parseDrugDetails(k.name);
+                            const out = {
+                                _isZero: true,
+                                _rate: 999999,
+                                _isSpecialT: details.hasSpecialT,
+                                _inKoshk: true,
+                                _addedFromKoshk: true
+                            };
+                            out['الاسم الصافي'] = details.pureName;
+                            out['التركيز'] = details.concentration;
+                            out['النوع'] = details.form;
+                            out['المخزن'] = details.hasSpecialT ? 'مخزن خاص [t]' : 'عادي';
+                            out['حالة الكشكول'] = '🆕 مضاف من الكشكول';
+                            out['كمية الكشكول'] = k.qty || 1;
+                            keptOrigCols.forEach(c => {
+                                out[c] = (c === nameCol) ? k.name : '';
+                            });
+                            processed.push(out);
+                            addedCount++;
+                        }
+                    });
+
+                    // ترتيب: الرصيد 0 والأعلى معدلاً أولاً
+                    processed.sort((a, b) => {
+                        if (a._addedFromKoshk !== b._addedFromKoshk) return a._addedFromKoshk ? -1 : 1;
+                        if (a._isZero !== b._isZero) return a._isZero ? -1 : 1;
+                        return b._rate - a._rate;
+                    });
+
+                    analyzedSheetRows = processed;
+                    analyzedSheetHeaders = ['الاسم الصافي', 'التركيز', 'النوع', 'المخزن', 'حالة الكشكول', 'كمية الكشكول', ...keptOrigCols];
+
+                    document.getElementById('anTotalCount').textContent = processed.length;
+                    document.getElementById('anZeroCount').textContent = processed.filter(r => r._isZero && !r._addedFromKoshk).length;
+                    document.getElementById('anSpecialWarehouseCount').textContent = processed.filter(r => r._isSpecialT).length;
+                    document.getElementById('anMatchedCount').textContent = processed.filter(r => r._inKoshk && !r._addedFromKoshk).length;
+                    document.getElementById('anAddedFromKoshkCount').textContent = addedCount;
+
+                    document.getElementById('analyzerStatsBar').classList.remove('hidden');
+                    document.getElementById('analyzerQuickFilters').classList.remove('hidden');
+                    document.getElementById('analyzerEmptyState').classList.add('hidden');
+                    document.getElementById('analyzerTableWrapper').classList.remove('hidden');
+
+                    renderAnalyzedSheetPreview();
+                    showToast(`تم تحليل الملف بنجاح (${processed.length} صنف)`, 'success');
+                } catch (err) {
+                    console.error(err);
+                    showToast('حدث خطأ أثناء قراءة ملف الإكسل', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function setAnalyzerSubFilter(filter) {
+            analyzerSubFilter = filter;
+            document.querySelectorAll('.an-sub-btn').forEach(btn => {
+                btn.className = "an-sub-btn px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-700 hover:bg-slate-200";
+            });
+            const active = document.getElementById(`an-sub-${filter}`);
+            if (active) active.className = "an-sub-btn px-3 py-1.5 rounded-lg font-extrabold bg-indigo-900 text-white";
+            renderAnalyzedSheetPreview();
+        }
+
+        function renderAnalyzedSheetPreview() {
+            const thead = document.getElementById('analyzerThead');
+            const tbody = document.getElementById('analyzerTbody');
+            const q = (document.getElementById('analyzerSearchInput').value || '').trim().toLowerCase();
+
+            const filtered = analyzedSheetRows.filter(r => {
+                if (analyzerSubFilter === 'zero' && !r._isZero) return false;
+                if (analyzerSubFilter === 'special_t' && !r._isSpecialT) return false;
+                if (analyzerSubFilter === 'normal_wh' && r._isSpecialT) return false;
+                if (analyzerSubFilter === 'koshk_all' && !r._inKoshk) return false;
+                if (q) {
+                    const txt = analyzedSheetHeaders.map(h => r[h]).join(' ').toLowerCase();
+                    if (!txt.includes(q)) return false;
+                }
+                return true;
+            });
+
+            thead.innerHTML = `<tr>${analyzedSheetHeaders.map(h => `<th class="py-2.5 px-3 border-l border-slate-700 whitespace-nowrap">${escapeHtml(h)}</th>`).join('')}</tr>`;
+            tbody.innerHTML = filtered.slice(0, 500).map(r => {
+                let rowCls = 'hover:bg-slate-50';
+                if (r._addedFromKoshk) rowCls = 'bg-teal-50/70';
+                else if (r._isSpecialT) rowCls = 'bg-purple-50/70';
+                else if (r._inKoshk) rowCls = 'bg-amber-50/70';
+                return `<tr class="${rowCls}">${analyzedSheetHeaders.map(h => `<td class="py-2 px-3 border-l border-slate-200 whitespace-nowrap font-semibold text-slate-800">${escapeHtml(r[h] ?? '')}</td>`).join('')}</tr>`;
+            }).join('');
+        }
+
+        function openSheetExportColumnSelector() {
+            const box = document.getElementById('sheetExportColsCheckboxes');
+            box.innerHTML = analyzedSheetHeaders.map(h => `
+                <label class="flex items-center gap-2 p-2 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
+                    <input type="checkbox" class="sheet-exp-col-cb accent-indigo-600 w-4 h-4" value="${escapeHtml(h)}" checked>
+                    <span class="truncate">${escapeHtml(h)}</span>
+                </label>`).join('');
+            document.getElementById('sheetExportColsModal').classList.remove('hidden');
+        }
+
+        function closeSheetExportColumnSelector() {
+            document.getElementById('sheetExportColsModal').classList.add('hidden');
+        }
+
+        function toggleAllSheetExportCols(checked) {
+            document.querySelectorAll('.sheet-exp-col-cb').forEach(cb => cb.checked = checked);
+        }
+
+        function confirmExportAnalyzedSheet() {
+            const cols = [...document.querySelectorAll('.sheet-exp-col-cb:checked')].map(cb => cb.value);
+            if (cols.length === 0) {
+                showToast('اختر عموداً واحداً على الأقل للتصدير', 'warning');
+                return;
+            }
+            const outRows = analyzedSheetRows.map(r => {
+                const obj = {};
+                cols.forEach(c => obj[c] = r[c] ?? '');
+                return obj;
+            });
+            const ws = XLSX.utils.json_to_sheet(outRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'نواقص محللة');
+            XLSX.writeFile(wb, `شيت_نواقص_منظم_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            closeSheetExportColumnSelector();
+            showToast('تم تصدير الشيت النهائي بنجاح', 'success');
+        }
+
+        // ==========================================
+        // 10. أداة تنظيف وتنسيق أرقام واتساب الفورية (F8)
+        // ==========================================
+        function normalizeEgyptianPhone(rawText) {
+            if (!rawText) return '';
+            let digits = String(rawText).replace(/\D/g, '');
+            if (!digits) return '';
+
+            if (digits.startsWith('0020')) {
+                digits = digits.slice(4);
+            } else if (digits.startsWith('200') && digits.length >= 12) {
+                digits = digits.slice(2);
+            } else if (digits.startsWith('20') && digits.length >= 11) {
+                digits = digits.slice(2);
+            }
+
+            if (digits.length === 10 && digits.startsWith('1')) {
+                digits = '0' + digits;
+            }
+            return digits;
+        }
+
+        async function cleanAndRecopyWhatsAppNumber() {
+            if (!navigator.clipboard || !navigator.clipboard.readText) {
+                showToast('المتصفح لا يدعم القراءة التلقائية من الحافظة', 'warning');
+                return;
+            }
+            try {
+                const rawClip = await navigator.clipboard.readText();
+                if (!rawClip || !rawClip.trim()) {
+                    showToast('الحافظة فارغة! انسخ الرقم من واتساب أولاً ثم اضغط F8', 'warning');
+                    return;
+                }
+                const cleaned = normalizeEgyptianPhone(rawClip);
+                if (!cleaned) {
+                    showToast('النص المنسوخ لا يحتوي على أرقام صالحة', 'warning');
+                    return;
+                }
+                await navigator.clipboard.writeText(cleaned);
+                showToast(`تم تنسيق ونسخ الرقم: ${cleaned}`, 'success');
+            } catch {
+                showToast('يرجى السماح للمتصفح بالوصول للحافظة لتعمل أداة F8', 'warning');
+            }
+        }
+
+        // ==========================================
+        // 11. اختصارات لوحة المفاتيح والتشغيل التلقائي
+        // ==========================================
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'F9') {
+                e.preventDefault();
+                openAddModal(true);
+            } else if (e.key === 'F8') {
+                e.preventDefault();
+                cleanAndRecopyWhatsAppNumber();
+            } else if (e.key === 'Escape') {
+                closeItemModal();
+                closeExportModal();
+                closeConfirmModal();
+                closeReminderModal();
+                closeSheetAnalyzerModal();
+                closeSheetExportColumnSelector();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const cached = loadLocalCache();
+            if (cached.length > 0) {
+                allItems = cached;
+                refreshUI();
+            }
+
+            if (firebaseDbInstance) {
+                firebaseDbInstance.ref('/').on('value', (snapshot) => {
+                    const parsed = parseRootSnapshot(snapshot.val());
+                    const localUnsynced = loadLocalCache().filter(i => i.path === 'local');
+                    allItems = [...localUnsynced, ...parsed];
+                    saveLocalCache(allItems);
+                    updateConnectionBadge(true, 'متصل بالسحابة');
+                    refreshUI();
+                }, () => {
+                    fetchAllFromFirebase(false);
+                });
+            }
+
+            fetchAllFromFirebase(false);
+            setInterval(() => fetchAllFromFirebase(false), 12000);
+            setInterval(() => {
+                const pendingCount = allItems.filter(i => i.status === 'تحت الطلب').length;
+                if (pendingCount > 0) {
+                    playReminderChime();
+                    showToast(`تذكير: يوجد (${pendingCount}) صنف "تحت الطلب" بانتظار الطلب!`, 'warning');
+                }
+            }, 180000);
+        });
+    </script>
+</body>
+</html>
